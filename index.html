@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học liệu Tương tác: Bài 13 - Sóng dừng trong Nhạc cụ</title>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vuedraggable@next/dist/vuedraggable.umd.min.js"></script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { typeset: false }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.35s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        [v-cloak] { display: none; }
+        body { background-color: #f8fafc; overflow-x: hidden; }
+        .math-box mjx-container { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+        
+        /* Hiệu ứng kéo thả */
+        .sortable-ghost { opacity: 0.4; border: 2px dashed #94a3b8; }
+        .drag-item { cursor: grab; }
+        .drag-item:active { cursor: grabbing; }
+        
+        /* Chống bôi đen text khi kéo thanh trượt */
+        .no-select { user-select: none; -webkit-user-select: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 md:p-8 font-sans">
+
+    <div id="app" v-cloak class="max-w-6xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden p-6 md:p-8 border border-slate-100 animate-fade-in">
+        
+        <h1 class="text-3xl font-extrabold text-center text-blue-700 mb-2 uppercase tracking-wide">
+            Bài 13: Sóng Dừng Trong Nhạc Cụ
+        </h1>
+        <p class="text-center text-gray-500 mb-8 font-medium">
+            Điều kiện tạo sóng dừng và cơ chế phát ra âm thanh cao, thấp
+        </p>
+
+        <div class="flex flex-wrap justify-center gap-2 mb-8 border-b pb-4">
+            <button v-for="tab in tabs" :key="tab.id" @click="switchTab(tab.id)"
+                :class="['px-6 py-2.5 font-bold rounded-full transition-all duration-300', 
+                         activeTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-blue-100 hover:text-blue-800']">
+                {{ tab.name }}
+            </button>
+        </div>
+
+        <div v-show="activeTab === 1" class="animate-fade-in space-y-6">
+            <h2 class="text-2xl font-bold text-blue-800 mb-4 text-center">Hoạt động: Phân loại hệ Sóng Dừng</h2>
+            <p class="text-center text-gray-600 mb-6">Em hãy kéo các thẻ mô tả <strong>đặc điểm biên</strong> và <strong>công thức</strong> thả vào đúng nhóm nhạc cụ tương ứng.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2 bg-slate-100 rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col mb-4">
+                    <h3 class="text-lg font-bold text-slate-700 mb-3 text-center">Kho thẻ Mô tả & Công thức</h3>
+                    <draggable v-model="dragData.unassigned" group="cards" item-key="id" class="flex flex-wrap gap-3 min-h-[60px] justify-center p-2">
+                        <template #item="{element}">
+                            <div class="drag-item bg-white px-4 py-3 rounded-lg border border-gray-300 shadow-sm text-sm font-medium text-gray-800 hover:shadow-md transition-shadow max-w-sm text-center">
+                                <span v-html="element.text"></span>
+                            </div>
+                        </template>
+                    </draggable>
+                </div>
+
+                <div class="bg-blue-50 rounded-xl p-4 border border-blue-200 shadow-sm flex flex-col">
+                    <h3 class="font-bold text-blue-800 text-lg mb-3 text-center border-b border-blue-200 pb-2">🎸 Nhạc cụ Dây (Guitar, Violin)</h3>
+                    <p class="text-center text-xs text-blue-600 mb-3 font-semibold">Hệ thống có 2 đầu Cố định</p>
+                    <draggable v-model="dragData.zone_guitar" group="cards" item-key="id" class="flex-1 min-h-[150px] space-y-3 p-3 border-2 border-dashed border-blue-300 rounded-lg bg-blue-50/50">
+                        <template #item="{element}">
+                            <div class="drag-item bg-white p-3 rounded-lg border border-blue-300 shadow-sm text-sm font-medium text-blue-900 text-center"><span v-html="element.text"></span></div>
+                        </template>
+                    </draggable>
+                </div>
+
+                <div class="bg-green-50 rounded-xl p-4 border border-green-200 shadow-sm flex flex-col">
+                    <h3 class="font-bold text-green-800 text-lg mb-3 text-center border-b border-green-200 pb-2">🪈 Nhạc cụ Khí (Sáo, Kèn)</h3>
+                    <p class="text-center text-xs text-green-600 mb-3 font-semibold">Hệ thống có 1 đầu Kín, 1 đầu Hở</p>
+                    <draggable v-model="dragData.zone_flute" group="cards" item-key="id" class="flex-1 min-h-[150px] space-y-3 p-3 border-2 border-dashed border-green-300 rounded-lg bg-green-50/50">
+                        <template #item="{element}">
+                            <div class="drag-item bg-white p-3 rounded-lg border border-green-300 shadow-sm text-sm font-medium text-green-900 text-center"><span v-html="element.text"></span></div>
+                        </template>
+                    </draggable>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center mt-2">
+                <button @click="checkDragDrop" class="px-8 py-3 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition-colors">
+                    Kiểm tra kết quả
+                </button>
+                <div v-if="dragFeedback" :class="['mt-4 px-6 py-3 rounded-lg font-semibold w-full text-center max-w-2xl border', dragIsCorrect ? 'bg-green-100 text-green-800 border-green-300' : 'bg-red-100 text-red-800 border-red-300']">
+                    {{ dragFeedback }}
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 2" class="animate-fade-in space-y-6">
+            <h2 class="text-2xl font-bold text-blue-800 border-b pb-2">Điều kiện để có Sóng dừng</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-blue-50 p-5 rounded-xl border border-blue-200 shadow-sm flex flex-col">
+                    <h3 class="font-bold text-blue-800 text-lg mb-3 flex items-center">
+                        <span class="text-2xl mr-2">🎸</span> Hệ 2 đầu cố định
+                    </h3>
+                    <p class="text-blue-900 leading-relaxed mb-3 text-sm flex-1">
+                        Hai đầu dây bị chốt chặt bắt buộc phải là <strong>2 Nút sóng</strong>. Chiều dài dây $L$ phải bằng một số nguyên lần nửa bước sóng:
+                    </p>
+                    <div class="bg-white p-3 rounded border border-blue-300 text-center font-bold text-lg text-blue-800 math-box shadow-inner mb-3">
+                        $$L = n\frac{\lambda}{2} \quad (n = 1, 2, 3...)$$
+                    </div>
+                    <ul class="list-disc pl-5 text-sm text-blue-800 space-y-1">
+                        <li>Số bụng sóng: <strong>$n$</strong></li>
+                        <li>Số nút sóng: <strong>$n + 1$</strong></li>
+                    </ul>
+                </div>
+
+                <div class="bg-green-50 p-5 rounded-xl border border-green-200 shadow-sm flex flex-col">
+                    <h3 class="font-bold text-green-800 text-lg mb-3 flex items-center">
+                        <span class="text-2xl mr-2">🪈</span> Hệ 1 đầu kín, 1 đầu hở
+                    </h3>
+                    <p class="text-green-900 leading-relaxed mb-3 text-sm flex-1">
+                        Đầu bịt kín là <strong>Nút sóng</strong>, đầu hở thông với không khí là <strong>Bụng sóng</strong>. Chiều dài cột khí $L$ phải bằng một số lẻ lần một phần tư bước sóng:
+                    </p>
+                    <div class="bg-white p-3 rounded border border-green-300 text-center font-bold text-lg text-green-800 math-box shadow-inner mb-3">
+                        $$L = (2n + 1)\frac{\lambda}{4} \quad (n = 0, 1, 2...)$$
+                    </div>
+                    <ul class="list-disc pl-5 text-sm text-green-800 space-y-1">
+                        <li>Số bụng sóng = Số nút sóng = <strong>$n + 1$</strong></li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-300 shadow-sm md:col-span-2">
+                    <h3 class="font-bold text-slate-800 text-lg mb-2 flex items-center">
+                        🎹 Cơ chế phát ra nốt nhạc Trầm / Bổng
+                    </h3>
+                    <p class="text-gray-700 text-sm leading-relaxed mb-3">
+                        Khi nhạc công <strong>bấm ngón tay lên phím đàn</strong> hoặc <strong>bịt các lỗ sáo</strong>, thực chất là đang làm thay đổi <strong>chiều dài không gian $L$</strong> để tạo sóng dừng.
+                    </p>
+                    <div class="bg-white p-3 rounded border border-slate-200 text-sm text-center text-indigo-700 font-bold math-box">
+                        $$ f = \frac{v}{\lambda} $$
+                    </div>
+                    <p class="text-gray-700 text-sm mt-3 text-center">
+                        Chiều dài $L$ ngắn lại $\rightarrow$ Bước sóng $\lambda$ giảm $\rightarrow$ Tần số $f$ tăng lên $\rightarrow$ <strong>Âm phát ra thanh (cao/bổng) hơn.</strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 3" class="animate-fade-in no-select">
+            <h2 class="text-2xl font-bold text-indigo-800 mb-6 text-center border-b pb-2">Phòng thu âm Ảo: Cơ chế đổi nốt nhạc</h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-slate-50 p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-5 h-fit">
+                    
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b pb-1">1. Chọn loại nhạc cụ:</h3>
+                        <div class="flex gap-4">
+                            <label class="flex items-center gap-2 cursor-pointer p-2 border rounded-lg hover:bg-blue-50 transition-colors w-1/2" :class="{'bg-blue-100 border-blue-400': simParams.instrument === 'guitar'}">
+                                <input type="radio" value="guitar" v-model="simParams.instrument" @change="updateInstrumentChart" class="accent-blue-600">
+                                <span class="font-bold text-blue-800 text-sm">🎸 Guitar</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer p-2 border rounded-lg hover:bg-green-50 transition-colors w-1/2" :class="{'bg-green-100 border-green-400': simParams.instrument === 'flute'}">
+                                <input type="radio" value="flute" v-model="simParams.instrument" @change="updateInstrumentChart" class="accent-green-600">
+                                <span class="font-bold text-green-800 text-sm">🪈 Sáo trúc</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b pb-1">2. Âm cơ bản / Họa âm ($n$):</h3>
+                        <input type="range" v-model.number="simParams.n" :min="simParams.instrument === 'guitar' ? 1 : 0" :max="simParams.instrument === 'guitar' ? 4 : 3" step="1" @input="updateInstrumentChart" class="w-full accent-indigo-600">
+                        <div class="text-center text-xs text-indigo-700 font-bold mt-1">Giá trị $n = {{ simParams.n }}$</div>
+                    </div>
+
+                    <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200 shadow-inner">
+                        <label class="block text-sm font-bold text-indigo-900 mb-2 flex justify-between">
+                            <span>Vị trí bấm phím / bịt lỗ ($L$):</span>
+                            <span class="text-indigo-700 font-mono text-lg">{{ simParams.L }} cm</span>
+                        </label>
+                        <input type="range" v-model.number="simParams.L" min="20" max="100" step="1" @input="updateInstrumentChart" class="w-full accent-indigo-600" dir="rtl">
+                        <div class="flex justify-between text-[10px] text-gray-500 mt-1 font-bold">
+                            <span>$L = 100$ (Dài)</span>
+                            <span>$L = 20$ (Ngắn)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg border border-slate-300 shadow-sm text-center">
+                        <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Tần số âm thanh phát ra</p>
+                        <div class="text-3xl font-extrabold font-mono" :class="frequencyColor">
+                            {{ calculatedFrequency.toFixed(0) }} <span class="text-lg">Hz</span>
+                        </div>
+                        <div class="mt-2 text-sm font-bold animate-pulse" :class="frequencyColor">
+                            🎵 {{ noteDescription }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-gray-200 shadow-md relative flex flex-col justify-between min-h-[480px]">
+                    <div class="flex justify-between items-center mb-2 px-2">
+                        <span class="text-sm font-bold text-slate-600">Hình dạng không gian Sóng dừng</span>
+                        <div class="flex items-center px-3 py-1 bg-gray-100 rounded text-xs font-mono font-bold border">
+                            <span v-if="simParams.instrument === 'guitar'" class="text-blue-700">Công thức: $L = {{ simParams.n }} \cdot \frac{\lambda}{2}$</span>
+                            <span v-else class="text-green-700">Công thức: $L = {{ 2 * simParams.n + 1 }} \cdot \frac{\lambda}{4}$</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-1 relative h-[400px]">
+                        <div class="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none z-0">
+                            <span v-if="simParams.instrument === 'guitar'" class="text-[200px]">🎸</span>
+                            <span v-else class="text-[200px]">🪈</span>
+                        </div>
+                        
+                        <canvas id="instrumentChart" class="z-10 relative"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 4" class="animate-fade-in space-y-6">
+            <h2 class="text-2xl font-bold text-blue-800 mb-4 text-center border-b pb-2">Đánh giá & Khắc sâu kiến thức</h2>
+            
+            <div class="space-y-6">
+                <div v-for="(q, qIdx) in quizData" :key="qIdx" class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                    <h3 class="font-bold text-base text-gray-800 mb-3 flex items-start">
+                        <span class="bg-blue-600 text-white rounded-full w-7 h-7 flex items-center justify-center shrink-0 mr-3 mt-0.5 text-xs">{{ qIdx + 1 }}</span>
+                        <span v-html="q.question" class="leading-relaxed"></span>
+                    </h3>
+                    
+                    <div class="space-y-2.5 ml-10">
+                        <label v-for="(opt, optIdx) in q.options" :key="optIdx" 
+                            class="flex items-start p-3 rounded-lg border cursor-pointer text-sm transition-all"
+                            :class="[
+                                q.selected === optIdx ? 'bg-blue-50 border-blue-300' : 'bg-slate-50 border-gray-200 hover:bg-gray-100',
+                                q.checked && opt.isCorrect ? 'ring-2 ring-green-500 bg-green-50' : '',
+                                q.checked && q.selected === optIdx && !opt.isCorrect ? 'ring-2 ring-red-500 bg-red-50' : ''
+                            ]">
+                            <input type="radio" :name="'quiz_ans_' + qIdx" :value="optIdx" v-model="q.selected" :disabled="q.checked" class="mt-0.5 w-4 h-4 text-blue-600">
+                            <span class="ml-3 text-gray-700 font-medium" v-html="opt.text"></span>
+                        </label>
+                    </div>
+
+                    <div class="ml-10 mt-3.5">
+                        <button v-if="!q.checked" @click="checkAnswer(qIdx)" :disabled="q.selected === null" 
+                            class="px-6 py-2 bg-blue-600 text-white font-bold rounded shadow hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-xs transition-colors">
+                            Xác nhận chọn
+                        </button>
+
+                        <div v-if="q.checked" class="mt-3 p-4 rounded-lg border-l-4 animate-fade-in text-sm math-box"
+                            :class="q.options[q.selected].isCorrect ? 'bg-green-50 border-green-500 text-green-900' : 'bg-red-50 border-red-500 text-red-900'">
+                            <p class="font-bold flex items-center mb-1">
+                                <span v-if="q.options[q.selected].isCorrect" class="mr-1">✅ ĐÚNG:</span>
+                                <span v-else class="mr-1">❌ SAI LẦM:</span>
+                            </p>
+                            <p v-html="q.options[q.selected].feedback" class="leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const app = Vue.createApp({
+            data() {
+                return {
+                    tabs: [
+                        { id: 1, name: 'Khởi động' },
+                        { id: 2, name: 'Điều kiện Sóng dừng' },
+                        { id: 3, name: 'Phòng thu âm Ảo' },
+                        { id: 4, name: 'Trắc nghiệm đánh giá' }
+                    ],
+                    activeTab: 1,
+                    
+                    // Tab 1 Data
+                    dragData: {
+                        unassigned: [
+                            { id: 1, text: '🎸 Biểu tượng Đàn Guitar', type: 'guitar' },
+                            { id: 2, text: '🪈 Biểu tượng Sáo Trúc', type: 'flute' },
+                            { id: 3, text: 'Sợi dây bị kẹp chặt ở hai đầu tạo thành 2 Nút sóng.', type: 'guitar' },
+                            { id: 4, text: 'Cột khí có 1 đầu kín (Nút) và 1 đầu hở (Bụng).', type: 'flute' },
+                            { id: 5, text: '$L = n \\frac{\\lambda}{2}$', type: 'guitar' },
+                            { id: 6, text: '$L = (2n + 1) \\frac{\\lambda}{4}$', type: 'flute' }
+                        ],
+                        zone_guitar: [],
+                        zone_flute: []
+                    },
+                    dragFeedback: '',
+                    dragIsCorrect: false,
+
+                    // Tab 3 Data
+                    simParams: {
+                        instrument: 'guitar', // 'guitar' hoặc 'flute'
+                        L: 100, // Chiều dài cm
+                        n: 1,   // Bậc hoạ âm
+                        v: 24000 // Tốc độ truyền âm giả định cm/s để ra tần số dễ nhìn (240 m/s)
+                    },
+                    myChart: null, 
+
+                    // Tab 4 Data (Escape MathJax \\\\)
+                    quizData: [
+                        {
+                            question: 'Trên một sợi dây đàn hồi có hai đầu cố định đang có sóng dừng với 3 bụng sóng. Số nút sóng trên dây (kể cả 2 đầu dây) là bao nhiêu?',
+                            options: [
+                                { text: '2 nút.', isCorrect: false, feedback: '<b>Sai:</b> Số bụng là 3, số nút không thể nhỏ hơn số bụng trên dây 2 đầu cố định.' },
+                                { text: '3 nút.', isCorrect: false, feedback: '<b>Lỗi ngộ nhận:</b> Số nút và số bụng chỉ bằng nhau trong trường hợp 1 đầu cố định 1 đầu tự do.' },
+                                { text: '4 nút.', isCorrect: true, feedback: '<b>Rất tốt!</b> Với dây 2 đầu cố định, số bụng sóng là $n = 3$. Tuy nhiên, hai đầu dây là 2 nút chốt cố định, nên tổng số nút sóng luôn bằng số bụng cộng 1 ($n + 1 = 4$).' },
+                                { text: '5 nút.', isCorrect: false, feedback: '<b>Sai:</b> Số nút chỉ nhiều hơn số bụng 1 đơn vị.' }
+                            ],
+                            selected: null,
+                            checked: false
+                        },
+                        {
+                            question: 'Khi một nghệ sĩ guitar bấm ngón tay vào các phím trên cần đàn, âm thanh phát ra thay đổi như thế nào và vì sao?',
+                            options: [
+                                { text: 'Âm phát ra to hơn vì biên độ dao động của dây tăng lên.', isCorrect: false, feedback: '<b>Sai:</b> Bấm phím không làm thay đổi sức gảy, không thay đổi biên độ (âm lượng).' },
+                                { text: 'Âm phát ra cao hơn (bổng hơn) vì chiều dài phần dây dao động ngắn lại làm tần số tăng.', isCorrect: true, feedback: '<b>Chính xác tuyệt đối!</b> Bấm phím đàn làm giảm chiều dài $L$ của dây. Vì $f = \\frac{v}{2L}$, khi $L$ giảm thì tần số $f$ tăng $\\rightarrow$ Âm thanh phát ra cao (bổng) hơn.' },
+                                { text: 'Âm phát ra thấp hơn (trầm hơn) vì chiều dài dây ngắn lại làm bước sóng dài ra.', isCorrect: false, feedback: '<b>Lỗi toán học:</b> $L$ ngắn lại thì bước sóng $\\lambda$ cũng ngắn lại chứ không dài ra.' },
+                                { text: 'Âm phát ra có tốc độ truyền trong không khí nhanh hơn.', isCorrect: false, feedback: '<b>Sai vật lí:</b> Tốc độ truyền âm trong không khí là không đổi (khoảng $340 \\text{ m/s}$) bất kể tần số.' }
+                            ],
+                            selected: null,
+                            checked: false
+                        },
+                        {
+                            question: 'Một ống sáo có một đầu bịt kín, một đầu để hở tạo ra sóng dừng. Chiều dài cột khí $L$ trong sáo phải thoả mãn điều kiện nào sau đây? (với $n = 0, 1, 2...$)',
+                            options: [
+                                { text: '$L = n \\frac{\\lambda}{2}$', isCorrect: false, feedback: '<b>Sai:</b> Đây là công thức dành cho dây 2 đầu cố định (như Guitar, Violin).' },
+                                { text: '$L = n \\frac{\\lambda}{4}$', isCorrect: false, feedback: '<b>Sai:</b> Công thức này không đảm bảo luôn ra số lẻ lần một phần tư bước sóng.' },
+                                { text: '$L = (2n + 1) \\frac{\\lambda}{4}$', isCorrect: true, feedback: '<b>Đúng!</b> Ống sáo 1 kín (Nút) 1 hở (Bụng) thì khoảng cách phải bằng một số lẻ lần một phần tư bước sóng: $L = (2n+1)\\frac{\\lambda}{4}$.' },
+                                { text: '$L = (2n + 1) \\frac{\\lambda}{2}$', isCorrect: false, feedback: '<b>Sai:</b> Công thức này không đúng cho hệ điều kiện biên nào trong SGK.' }
+                            ],
+                            selected: null,
+                            checked: false
+                        },
+                        {
+                            question: 'Để dây đàn guitar phát ra âm to hơn (âm lượng lớn hơn) mà KHÔNG làm thay đổi nốt nhạc, nhạc công cần thực hiện thao tác nào?',
+                            options: [
+                                { text: 'Bấm phím đàn ở vị trí gần thùng đàn hơn.', isCorrect: false, feedback: '<b>Sai:</b> Việc này làm giảm $L$, tăng tần số $f$, tức là đổi nốt nhạc sang nốt cao hơn mất rồi.' },
+                                { text: 'Gảy dây đàn mạnh hơn để tăng biên độ dao động.', isCorrect: true, feedback: '<b>Chính xác!</b> Độ to của âm thanh hoàn toàn phụ thuộc vào Biên độ sóng. Gảy mạnh hơn sẽ cung cấp năng lượng lớn, làm tăng biên độ dao động mà vẫn giữ nguyên chiều dài $L$ (nốt nhạc không đổi).' },
+                                { text: 'Thay bằng một dây đàn có chất liệu khác.', isCorrect: false, feedback: '<b>Sai:</b> Đổi chất liệu làm đổi mật độ khối lượng dây, làm đổi vận tốc truyền sóng $v$, từ đó sẽ làm đổi tần số $f$ (sai nốt nhạc).' },
+                                { text: 'Vặn khoá đàn để dây đàn căng hơn.', isCorrect: false, feedback: '<b>Sai:</b> Tăng lực căng dây làm tăng vận tốc sóng $v$, dẫn đến tăng tần số $f$ (dùng để lên dây đàn, đổi nốt nhạc).' }
+                            ],
+                            selected: null,
+                            checked: false
+                        }
+                    ]
+                }
+            },
+            computed: {
+                // Tính toán tần số dựa vào L và cấu hình
+                calculatedFrequency() {
+                    const v = this.simParams.v;
+                    const L = this.simParams.L;
+                    const n = this.simParams.n;
+                    
+                    if (this.simParams.instrument === 'guitar') {
+                        // f = n*v / 2L
+                        return (n * v) / (2 * L);
+                    } else {
+                        // f = (2n+1)*v / 4L
+                        return ((2 * n + 1) * v) / (4 * L);
+                    }
+                },
+                
+                // Hiển thị trạng thái nốt nhạc bằng text
+                noteDescription() {
+                    const f = this.calculatedFrequency;
+                    if (f < 150) return "Âm Trầm (Bass)";
+                    if (f < 300) return "Âm Trung (Mid)";
+                    if (f < 600) return "Âm Cao (Treble)";
+                    return "Âm Rất Bổng (High)";
+                },
+
+                // Đổi màu theo độ cao âm thanh
+                frequencyColor() {
+                    const f = this.calculatedFrequency;
+                    if (f < 150) return "text-red-700";
+                    if (f < 300) return "text-orange-600";
+                    if (f < 600) return "text-green-600";
+                    return "text-purple-600";
+                }
+            },
+            methods: {
+                switchTab(tabId) {
+                    this.activeTab = tabId;
+                    this.triggerMathJax();
+                    if (tabId === 3) {
+                        setTimeout(() => {
+                            if (!this.myChart) {
+                                this.initChart();
+                            } else {
+                                this.myChart.resize();
+                            }
+                            this.updateInstrumentChart();
+                        }, 50);
+                    }
+                },
+                
+                checkDragDrop() {
+                    if (this.dragData.unassigned.length > 0) {
+                        this.dragFeedback = 'Vui lòng sắp xếp hết thẻ vào 2 nhóm nhạc cụ nhé!';
+                        this.dragIsCorrect = false;
+                        return;
+                    }
+                    const errGuitar = this.dragData.zone_guitar.some(item => item.type !== 'guitar');
+                    const errFlute = this.dragData.zone_flute.some(item => item.type !== 'flute');
+
+                    if (errGuitar || errFlute) {
+                        this.dragFeedback = 'Có thẻ bị xếp sai vị trí! Hãy nhớ: Guitar là dây 2 đầu chốt (n.λ/2); Sáo là cột khí 1 kín 1 hở ((2n+1).λ/4).';
+                        this.dragIsCorrect = false;
+                    } else {
+                        this.dragFeedback = 'Hoàn hảo! Bạn đã ghép đúng công thức và điều kiện biên cho từng loại nhạc cụ.';
+                        this.dragIsCorrect = true;
+                    }
+                },
+
+                triggerMathJax() {
+                    this.$nextTick(() => {
+                        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                            MathJax.typesetPromise().catch((err) => console.log('MathJax Error:', err));
+                        }
+                    });
+                },
+
+                checkAnswer(qIdx) {
+                    this.quizData[qIdx].checked = true;
+                    this.triggerMathJax();
+                },
+
+                // Khởi tạo đồ thị
+                initChart() {
+                    const ctx = document.getElementById('instrumentChart').getContext('2d');
+                    
+                    this.myChart = Vue.markRaw(new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            datasets: [
+                                {
+                                    // [0] Đường bao trên
+                                    label: 'Biên độ dương',
+                                    data: [],
+                                    borderColor: 'rgba(59, 130, 246, 0.9)', // Blue
+                                    borderWidth: 2,
+                                    pointRadius: 0,
+                                    showLine: true,
+                                    tension: 0.1
+                                },
+                                {
+                                    // [1] Đường bao dưới
+                                    label: 'Biên độ âm',
+                                    data: [],
+                                    borderColor: 'rgba(59, 130, 246, 0.9)', // Blue
+                                    borderWidth: 2,
+                                    pointRadius: 0,
+                                    showLine: true,
+                                    tension: 0.1,
+                                    fill: '-1', 
+                                    backgroundColor: 'rgba(59, 130, 246, 0.2)' // Nền xanh nhạt
+                                },
+                                {
+                                    // [2] Trục Ox (Chỉ vẽ bằng L)
+                                    label: 'Chiều dài L',
+                                    data: [],
+                                    borderColor: 'rgba(0, 0, 0, 0.8)',
+                                    borderWidth: 2,
+                                    pointRadius: 0,
+                                    showLine: true
+                                },
+                                {
+                                    // [3] Cột mốc chặn (Tường / Ngón tay)
+                                    type: 'scatter',
+                                    label: 'Vị trí chặn',
+                                    data: [],
+                                    backgroundColor: 'rgba(239, 68, 68, 1)', // Đỏ
+                                    pointRadius: 10,
+                                    pointStyle: 'rect'
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false, // Update real-time
+                            scales: {
+                                x: {
+                                    type: 'linear',
+                                    min: 0,
+                                    max: 105, // Cố định hệ trục để thấy dây co lại
+                                    title: { display: true, text: 'Vị trí x dọc theo nhạc cụ (cm)', font: { size: 12, weight: 'bold' } },
+                                    ticks: { stepSize: 20 }
+                                },
+                                y: {
+                                    type: 'linear',
+                                    min: -3,
+                                    max: 3,
+                                    title: { display: true, text: 'Biên độ dao động', font: { size: 12, weight: 'bold' } },
+                                    grid: { color: 'rgba(0,0,0,0.05)' },
+                                    ticks: { display: false } // Ẩn số trục Y đi cho giống hình ảnh nhạc cụ
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: false }
+                            }
+                        }
+                    }));
+                },
+
+                updateInstrumentChart() {
+                    if (!this.myChart) return;
+                    
+                    const A = 2; // Biên độ vẽ ảo
+                    const L = this.simParams.L;
+                    const n = this.simParams.n;
+                    const type = this.simParams.instrument;
+                    
+                    const upper = [];
+                    const lower = [];
+                    
+                    // Nếu là Guitar (n=1,2,3), vẽ hàm sin(n.pi.x/L) -> Chốt tại 2 đầu
+                    if (type === 'guitar') {
+                        // Đổi màu sang Xanh đậm
+                        this.myChart.data.datasets[0].borderColor = 'rgba(30, 64, 175, 0.9)';
+                        this.myChart.data.datasets[1].borderColor = 'rgba(30, 64, 175, 0.9)';
+                        this.myChart.data.datasets[1].backgroundColor = 'rgba(37, 99, 235, 0.2)';
+                        
+                        for (let x = 0; x <= L; x += 1) {
+                            let y = A * Math.abs(Math.sin((n * Math.PI * x) / L));
+                            upper.push({ x: x, y: y });
+                            lower.push({ x: x, y: -y });
+                        }
+                    } 
+                    // Nếu là Sáo (n=0,1,2), vẽ hàm sin((2n+1).pi/2 * x/L) -> Chốt ở 0, Bung ở L
+                    else {
+                        // Đổi màu sang Xanh lá
+                        this.myChart.data.datasets[0].borderColor = 'rgba(21, 128, 61, 0.9)';
+                        this.myChart.data.datasets[1].borderColor = 'rgba(21, 128, 61, 0.9)';
+                        this.myChart.data.datasets[1].backgroundColor = 'rgba(34, 197, 94, 0.2)';
+
+                        for (let x = 0; x <= L; x += 1) {
+                            let y = A * Math.abs(Math.sin(((2 * n + 1) * Math.PI * x) / (2 * L)));
+                            upper.push({ x: x, y: y });
+                            lower.push({ x: x, y: -y });
+                        }
+                    }
+
+                    // Cập nhật đường trục chính giữa
+                    const baseline = [{x: 0, y: 0}, {x: L, y: 0}];
+                    
+                    // Cập nhật các cục chốt (Tượng trưng cho ngựa đàn, ngón tay hoặc đầu bịt sáo)
+                    const blockers = [];
+                    blockers.push({x: 0, y: 0}); // Luôn có chốt ở x=0
+                    if (type === 'guitar') {
+                        blockers.push({x: L, y: 0}); // Guitar có chốt ở cuối L
+                    }
+
+                    // Đẩy dữ liệu vào Chart
+                    this.myChart.data.datasets[0].data = upper;
+                    this.myChart.data.datasets[1].data = lower;
+                    this.myChart.data.datasets[2].data = baseline;
+                    this.myChart.data.datasets[3].data = blockers;
+
+                    this.myChart.update('none');
+                }
+            },
+            mounted() {
+                // Khởi tạo tab 3 ngầm nếu cần
+                this.triggerMathJax();
+            },
+            watch: {
+                // Xử lí mượt radio button switch
+                'simParams.instrument': function(newVal) {
+                    if (newVal === 'guitar' && this.simParams.n === 0) {
+                        this.simParams.n = 1; // Guitar không có n=0
+                    }
+                }
+            }
+        });
+
+        app.component('draggable', window.vuedraggable);
+        app.mount('#app');
+    </script>
+</body>
+</html>
